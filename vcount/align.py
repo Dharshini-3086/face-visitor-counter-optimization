@@ -49,7 +49,7 @@ def frontalness(kps):
 
 def sharpness(aligned):
     gray = cv2.cvtColor(aligned, cv2.COLOR_BGR2GRAY)
-    return min(1.0, cv2.Laplacian(gray, cv2.CV_64F).var() / SHARP_LAPLACIAN_VAR)
+    return min(1.0, float(cv2.Laplacian(gray, cv2.CV_32F).var()) / SHARP_LAPLACIAN_VAR)
 
 
 def face_quality(det, aligned):

@@ -28,6 +28,7 @@ class Gallery:
         self.threshold = threshold
         self.max_per_id = max_per_id
         self.embs = {}  # face_id -> list of embeddings; index 0 is the registration embedding
+        self._per_id_mat = {}  # face_id -> 2D numpy array of shape (K, 512)
         self._matrix = None
 
     def add(self, face_id, emb):
@@ -35,10 +36,15 @@ class Gallery:
         lst.append(emb.astype(np.float32))
         if len(lst) > self.max_per_id:
             lst = lst[:1] + lst[2:]  # keep the registration embedding, drop the oldest extra
+            self.embs[face_id] = lst
+        self._per_id_mat[face_id] = np.ascontiguousarray(np.stack(lst), dtype=np.float32)
         self._matrix = None
 
     def similarity(self, face_id, emb):
-        return float(np.max(np.stack(self.embs[face_id]) @ emb)) if face_id in self.embs else -1.0
+        mat = self._per_id_mat.get(face_id)
+        if mat is None:
+            return -1.0
+        return float(np.max(mat @ emb))
 
     def match(self, emb):
         """Best (face_id, similarity); face_id is None when nothing reaches the threshold."""
@@ -46,7 +52,8 @@ class Gallery:
             return None, -1.0
         if self._matrix is None:
             ids = [fid for fid, lst in self.embs.items() for _ in lst]
-            self._matrix = (np.array(ids), np.stack([e for lst in self.embs.values() for e in lst]))
+            mat = np.ascontiguousarray(np.concatenate([self._per_id_mat[fid] for fid in self.embs]), dtype=np.float32)
+            self._matrix = (np.array(ids, dtype=np.int32), mat)
         ids, mat = self._matrix
         sims = mat @ emb
         i = int(np.argmax(sims))
