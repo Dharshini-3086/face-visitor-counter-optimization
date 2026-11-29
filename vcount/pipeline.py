@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from .align import align_face, face_quality
+from .align import align_face, face_quality, frontalness, GOOD_FACE_PX
 from .detector import Detection
 from .recognition import Gallery
 from .tracker import Tracker
@@ -83,6 +83,9 @@ class Pipeline:
         self.store.flush()
 
     def _recognise(self, tr, frame, t):
+        size = min(1.0, tr.det.size / GOOD_FACE_PX)
+        if min(tr.det.score, size, frontalness(tr.det.kps)) < self.registration_min_quality:
+            return  # fast pre-filter: crop will not meet registration_min_quality
         aligned = align_face(frame, tr.det)
         quality = face_quality(tr.det, aligned)
         if quality < self.registration_min_quality:
@@ -101,7 +104,13 @@ class Pipeline:
                 self.log.info("t=%.2f registration face_id=%d track=%d quality=%.2f", t, tr.face_id, tr.track_id, quality)
             return
 
-        own = self.gallery.similarity(tr.face_id, emb)
+        if best_id == tr.face_id:
+            own = sim
+        elif best_id is None:
+            own = -1.0
+        else:
+            own = self.gallery.similarity(tr.face_id, emb)
+
         if best_id is not None and best_id != tr.face_id and own < self.gallery.threshold:
             # The tracker followed the wrong face (people crossing): switch identity from here on.
             self.log.info("t=%.2f recognition track=%d face_id=%d->%d sim=%.3f", t, tr.track_id, tr.face_id, best_id, sim)
