@@ -21,14 +21,15 @@ class Detection:
 
 
 class Detector:
-    def __init__(self, model_path, input_size, conf, nms_iou=0.45):
+    def __init__(self, model_path, input_size, conf, nms_iou=0.45, session=None):
         if input_size % 32:
             raise ValueError("det_input_size must be a multiple of 32")
         self.model_path = model_path
         self.size = input_size
         self.conf = conf
+        self.conf_logit = float(-np.log(1.0 / self.conf - 1.0))
         self.nms_iou = nms_iou
-        self.session = ort.InferenceSession(self.model_path, providers=["CPUExecutionProvider"])
+        self.session = session or ort.InferenceSession(self.model_path, providers=["CPUExecutionProvider"])
         self.input_name = self.session.get_inputs()[0].name
         # The exported network has a fixed det_input_size x det_input_size input, so the anchor grids are
         # fixed too and are built once here.
@@ -56,11 +57,12 @@ class Detector:
         for out in outputs:
             stride = self.size // out.shape[2]
             p = out[0].reshape(out.shape[1], -1).T  # (cells, 64 + 1 + 15)
-            score = 1 / (1 + np.exp(-p[:, 4 * REG_MAX]))
-            keep = score >= self.conf
+            raw_scores = p[:, 4 * REG_MAX]
+            keep = raw_scores >= self.conf_logit
             if not keep.any():
                 continue
-            p, score, anchor = p[keep], score[keep], self.anchors[stride][keep]
+            score = 1.0 / (1.0 + np.exp(-raw_scores[keep]))
+            p, anchor = p[keep], self.anchors[stride][keep]
             dfl = p[:, : 4 * REG_MAX].reshape(-1, 4, REG_MAX)
             dfl = np.exp(dfl - dfl.max(axis=2, keepdims=True))
             dist = (dfl / dfl.sum(axis=2, keepdims=True)) @ np.arange(REG_MAX, dtype=np.float32)
