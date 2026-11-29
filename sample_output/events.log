@@ -1,0 +1,2 @@
+2026-11-29 23:59:28,881 t=36.19 entry face_id=1 bbox=[697, 18, 733, 63] crop=logs/entries/2026-11-29/1_entry_36.19.jpg
+2026-11-29 23:59:50,105 t=42.18 exit face_id=1 bbox=[0, 840, 47, 933] crop=logs/exits/2026-11-29/1_exit_42.18.jpg

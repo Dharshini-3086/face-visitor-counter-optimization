@@ -1,3 +1,30 @@
+
+# Temporary evaluation outputs
+out_audit_run*/
+out_baseline/
+out_final_*/
+out_kill_test/
+out_phase*/
+out_prefetch_*/
+out_step*/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local video files
+data/*.mp4
+data/*.avi
+data/*.mov
+
+# Temporary files
+*.tmp
+.DS_Store
 __pycache__/
 *.pyc
 .venv/
