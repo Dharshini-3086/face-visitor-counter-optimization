@@ -28,6 +28,8 @@ class Detector:
         self.size = input_size
         self.conf = conf
         self.nms_iou = nms_iou
+        self.session = ort.InferenceSession(self.model_path, providers=["CPUExecutionProvider"])
+        self.input_name = self.session.get_inputs()[0].name
         # The exported network has a fixed det_input_size x det_input_size input, so the anchor grids are
         # fixed too and are built once here.
         self.anchors = {}
@@ -48,8 +50,7 @@ class Detector:
         canvas[:rh, :rw] = resized
         # YOLO models are trained on RGB; swapRB converts the BGR frame.
         blob = cv2.dnn.blobFromImage(canvas, 1 / 255.0, swapRB=True)
-        session = ort.InferenceSession(self.model_path, providers=["CPUExecutionProvider"])
-        outputs = session.run(None, {session.get_inputs()[0].name: blob})
+        outputs = self.session.run(None, {self.input_name: blob})
 
         boxes, scores, kpss = [], [], []
         for out in outputs:
